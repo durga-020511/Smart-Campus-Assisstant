@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Campus Assistant</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .chat-container {
+            height: calc(100vh - 100px); /* Adjust height for a better fit on all screens */
+            max-height: 800px; /* Max height for larger displays */
+            width: 100%;
+            max-width: 700px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-radius: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-history {
+            flex-grow: 1;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+        .message {
+            max-width: 85%;
+            padding: 0.75rem 1rem;
+            border-radius: 1.25rem;
+            margin-bottom: 0.75rem;
+            word-wrap: break-word;
+        }
+        .user-message {
+            background-color: #3b82f6;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 0.25rem;
+        }
+        .bot-message {
+            background-color: #e5e7eb;
+            color: #1f2937;
+            align-self: flex-start;
+            border-bottom-left-radius: 0.25rem;
+        }
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #9ca3af;
+            border-radius: 50%;
+            margin: 0 2px;
+            animation: bounce 1s infinite;
+        }
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        @keyframes bounce {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-8px);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center p-4">
+    <div class="chat-container bg-white">
+        <!-- Chat Header -->
+        <div class="p-5 bg-blue-600 text-white text-center text-2xl font-bold rounded-t-2xl shadow-md">
+            Smart Campus Assistant
+        </div>
+
+        <!-- Chat History -->
+        <div id="chat-history" class="chat-history p-6 flex flex-col space-y-4">
+            <!-- Initial bot message -->
+            <div class="bot-message message shadow-sm">
+                Hello! I am your Smart Campus Assistant. How can I help you today? You can ask me about schedules, facilities, dining, library services, and more.
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-4 bg-gray-200 flex items-center rounded-b-2xl">
+            <input id="user-input" type="text" placeholder="Type a message..."
+                   class="flex-grow p-3 rounded-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200 ease-in-out">
+            <button id="send-btn"
+                    class="ml-3 p-3 bg-blue-500 text-white rounded-full transition-all duration-200 ease-in-out hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const chatHistory = document.getElementById('chat-history');
+            const userInput = document.getElementById('user-input');
+            const sendBtn = document.getElementById('send-btn');
+            const typingIndicator = document.createElement('div');
+            typingIndicator.classList.add('bot-message', 'message', 'typing-indicator');
+            typingIndicator.innerHTML = '<span></span><span></span><span></span>';
+
+            // Simulate a "database" with campus information
+            const campusData = {
+                'schedules': 'The current semester schedule is available on the student portal. Key dates for this week include the registration deadline on Friday and a workshop on AI at the library on Wednesday at 2 PM.',
+                'facilities': 'The campus has a main library, a student union building, a fitness center, and several academic buildings. The fitness center is open from 6 AM to 10 PM daily.',
+                'dining': 'Campus dining options include the main cafeteria, the food court in the student union, and several smaller coffee shops. The cafeteria serves breakfast, lunch, and dinner. You can find the daily menu on the dining services website.',
+                'library services': 'The library offers a variety of services including book borrowing, study room reservations, and access to online research databases. You can also get help from a librarian at the reference desk.',
+                'administrative procedures': 'For administrative assistance, please visit the student affairs office on the 2nd floor of the administrative building. Common procedures include course registration, financial aid applications, and academic advising.',
+                'events': 'Upcoming campus events include the annual Fall Festival on Saturday and a career fair on Thursday in the main gymnasium. Check the campus calendar for more details.',
+                'contact': 'If you need to contact a specific department, please visit the official campus website for a directory of phone numbers and email addresses.',
+                'map': 'A digital campus map is available on the campus website. You can also find physical maps at the main entrances of all major buildings.'
+            };
+
+            const responses = {
+                'greeting': 'Hello there! How can I assist you?',
+                'thanks': 'You\'re welcome! Is there anything else I can help you with?',
+                'bye': 'Goodbye! Have a great day!',
+                'unknown': 'I\'m sorry, I don\'t have information on that. I can assist you with schedules, facilities, dining, library services, or administrative procedures. Please try rephrasing your question.',
+                'keywords': Object.keys(campusData)
+            };
+
+            const scrollToBottom = () => {
+                chatHistory.scrollTop = chatHistory.scrollHeight;
+            };
+
+            const createMessageElement = (message, sender) => {
+                const messageDiv = document.createElement('div');
+                messageDiv.classList.add('message', sender === 'user' ? 'user-message' : 'bot-message', 'shadow-sm');
+                messageDiv.innerHTML = message;
+                return messageDiv;
+            };
+
+            const showTypingIndicator = () => {
+                chatHistory.appendChild(typingIndicator);
+                scrollToBottom();
+            };
+
+            const hideTypingIndicator = () => {
+                if (chatHistory.contains(typingIndicator)) {
+                    chatHistory.removeChild(typingIndicator);
+                }
+            };
+
+            const sendMessage = () => {
+                const userMessage = userInput.value.trim();
+                if (userMessage === '') return;
+
+                // Display user message
+                const userMessageElement = createMessageElement(userMessage, 'user');
+                chatHistory.appendChild(userMessageElement);
+                userInput.value = '';
+                scrollToBottom();
+
+                // Simulate bot response
+                showTypingIndicator();
+                setTimeout(() => {
+                    hideTypingIndicator();
+                    let botResponse = responses.unknown;
+                    const normalizedMessage = userMessage.toLowerCase();
+
+                    // Check for greetings and thanks
+                    if (normalizedMessage.includes('hello') || normalizedMessage.includes('hi')) {
+                        botResponse = responses.greeting;
+                    } else if (normalizedMessage.includes('thank you') || normalizedMessage.includes('thanks')) {
+                        botResponse = responses.thanks;
+                    } else if (normalizedMessage.includes('bye') || normalizedMessage.includes('goodbye')) {
+                        botResponse = responses.bye;
+                    } else {
+                        // Check for keywords and provide a relevant response
+                        const foundKeyword = responses.keywords.find(keyword => normalizedMessage.includes(keyword));
+                        if (foundKeyword) {
+                            botResponse = campusData[foundKeyword];
+                        } else if (normalizedMessage.includes('help')) {
+                            botResponse = "I can provide information on: " + responses.keywords.join(', ') + ".";
+                        }
+                    }
+
+                    const botMessageElement = createMessageElement(botResponse, 'bot');
+                    chatHistory.appendChild(botMessageElement);
+                    scrollToBottom();
+                }, 1000); // 1-second delay for the bot to "think"
+            };
+
+            sendBtn.addEventListener('click', sendMessage);
+            userInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    sendMessage();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
